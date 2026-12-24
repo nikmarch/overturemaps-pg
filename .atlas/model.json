@@ -1,0 +1,209 @@
+{
+  "name": "Overture Maps PostGIS",
+  "exclude": [
+    "README.md",
+    "CLAUDE.md",
+    "docs/**",
+    ".claude/**",
+    ".env.example",
+    ".gitignore",
+    "**/.gitignore",
+    "pages/**/results/**",
+    "pages/**/_config.csv",
+    "www-kepler/package.json",
+    "**/package-lock.json",
+    "tests/**",
+    ".github/**",
+    "**/Dockerfile",
+    "docker-compose.yml",
+    "**/*.config.js",
+    "**/nginx.conf",
+    "**/*.toml",
+    "www-kepler/public/**",
+    "pages/**/*.csv"
+  ],
+  "open": [
+    "world"
+  ],
+  "publish": false,
+  "turns": false,
+  "editorUrl": "",
+  "root": {
+    "id": "world",
+    "kind": "world",
+    "name": "Overture Maps PostGIS",
+    "children": [
+      {
+        "id": "analyst",
+        "kind": "actor",
+        "name": "Analyst",
+        "summary": "Imports data and runs query experiments from the shell"
+      },
+      {
+        "id": "viewer",
+        "kind": "actor",
+        "name": "Map viewer",
+        "summary": "Browses imported places and divisions on a map"
+      },
+      {
+        "id": "app",
+        "kind": "system",
+        "name": "Overture Maps PostGIS",
+        "summary": "Overture data in PostGIS, benchmarked and served as tiles",
+        "children": [
+          {
+            "id": "etl",
+            "kind": "container",
+            "name": "Importer",
+            "summary": "DuckDB copies Overture parquet from S3 into Postgres",
+            "paths": [
+              "scripts/import.py"
+            ]
+          },
+          {
+            "id": "bench",
+            "kind": "container",
+            "name": "Benchmark lab",
+            "summary": "Runs parameterised SQL experiments, writes timing reports",
+            "paths": [
+              "scripts/benchmark.py",
+              "scripts/generate_config.py"
+            ]
+          },
+          {
+            "id": "tiles",
+            "kind": "container",
+            "name": "Tile server",
+            "summary": "pg_tileserv: vector tiles via a read-only role"
+          },
+          {
+            "id": "kepler",
+            "kind": "container",
+            "name": "Kepler viewer",
+            "summary": "kepler.gl web map of places, divisions, H3 cells",
+            "children": [
+              {
+                "id": "kepler-app",
+                "name": "Map app",
+                "summary": "Redux store, kepler.gl map, layer picker",
+                "paths": [
+                  "www-kepler/index.html",
+                  "www-kepler/src/main.jsx",
+                  "www-kepler/src/App.jsx"
+                ]
+              },
+              {
+                "id": "kepler-layers",
+                "name": "Tile layers",
+                "summary": "Points each map layer at a tile source",
+                "paths": [
+                  "www-kepler/src/tables/**"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "db",
+            "kind": "datastore",
+            "tables": true,
+            "name": "PostGIS + H3",
+            "summary": "Places, divisions and JSONB variants, with PostGIS and H3"
+          }
+        ]
+      },
+      {
+        "id": "outside",
+        "kind": "outside",
+        "name": "Outside services",
+        "summary": "Overture data and basemap styles",
+        "children": [
+          {
+            "id": "ext-overture",
+            "kind": "external",
+            "name": "Overture S3",
+            "summary": "Public Overture parquet releases",
+            "detect": {
+              "text": "s3://overturemaps-us-west-2",
+              "label": "S3"
+            }
+          },
+          {
+            "id": "ext-carto",
+            "kind": "external",
+            "name": "Carto basemaps",
+            "summary": "Basemap styles under the data layers",
+            "detect": {
+              "hosts": "basemaps\\.cartocdn\\.com",
+              "label": "HTTPS"
+            }
+          },
+          {
+            "id": "ext-docker",
+            "kind": "external",
+            "name": "Docker engine",
+            "summary": "Restarts the db for cold-cache runs",
+            "detect": {
+              "text": "\"docker\", \"restart\"",
+              "label": "docker"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "links": [
+    {
+      "from": "analyst",
+      "to": "etl",
+      "label": "CLI"
+    },
+    {
+      "from": "analyst",
+      "to": "bench",
+      "label": "CLI"
+    },
+    {
+      "from": "viewer",
+      "to": "kepler",
+      "label": "HTTPS"
+    },
+    {
+      "from": "www-kepler/src/tables/index.js",
+      "to": "tiles",
+      "label": "MVT"
+    },
+    {
+      "from": "tiles",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "scripts/import.py",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "scripts/benchmark.py",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "scripts/generate_config.py",
+      "to": "db",
+      "label": "SQL"
+    }
+  ],
+  "labels": [
+    {
+      "from": "www-kepler/src/**",
+      "to": "www-kepler/src/tables/**",
+      "label": "layers"
+    }
+  ],
+  "notes": {
+    "scripts/import.py": "Finds latest Overture release, runs import SQL via DuckDB.",
+    "www-kepler/src/App.jsx": "Kepler map, basemap styles, layer picker, share state.",
+    "www-kepler/src/main.jsx": "Redux store with kepler reducer, mounts App.",
+    "www-kepler/index.html": "Page shell that loads main.jsx."
+  }
+}
