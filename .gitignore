@@ -3,3 +3,8 @@ Session.vim
 __pycache__/
 *.pyc
 pages/**/results/*.csv
+
+# Atlas (papapitufo/atlas): keep the model, not the built page.
+.atlas/*
+!.atlas/model.json
+!.atlas/atlas-overview.png
